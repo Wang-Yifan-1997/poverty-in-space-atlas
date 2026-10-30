@@ -49,8 +49,9 @@ Africa and small islands are extrapolations; extreme poverty (a rare tail) is th
 
 ## Repository layout
 
-Pages: **Atlas** (`index.html`, the maps) · **Descriptives** (`descriptives.html`, per-country
-distributions & persistence explorer).
+Pages: **Atlas** (`index.html`, the maps) · **Markets** (`markets.html`, predicted marketplace maps per country;
+`markets_map.html`, interactive zoomable map, `#ISO` opens a country) · **Descriptives** (`descriptives.html`,
+per-country distributions & persistence explorer).
 
 ```
 index.html                                  # atlas — the maps (no build step)
@@ -65,6 +66,11 @@ data/countries.json                         # manifest: outcomes, screenings, pe
 figures/descriptives/{tab}/{dataset}/{ISO}.png  # descriptives figs (tab: density|wealth|spatial; +temporal/{ISO}.png)
 scripts/build_maps.py                       # regenerates every atlas figure + manifest
 scripts/make_descriptives.py                # regenerates the descriptives figures + manifest
+markets.html, markets_map.html              # Markets page + interactive map (deck.gl, fetches data/markets_map.json)
+assets/{markets_app.js, markets_manifest.js}  # markets grid app; manifest = window.MARKETS (generated)
+figures/markets/{full,thumb}/{layer}/{ISO}.png  # layer: ep | rel | cells
+data/{markets.json, markets_map.json}       # markets manifest; interactive-map data (copied from research repo)
+scripts/build_markets.py                    # regenerates the markets figures + manifest + map data
 ```
 
 `{screening}` ∈ `screened`, `all`. `{outcome}` ∈ `wealth`, `poverty_rate`, `extreme_rate`,
@@ -90,6 +96,14 @@ Model pipeline (research repo, `task8_demand_trap`): `extract_labels_extra.py` (
 `train_all_outcomes.py` (7 models) → `predict_all_outcomes.py` → `build_maps.py`. The 2016/2023 temporal
 panel is incorporated separately by `scripts/add_temporal.py` (re-run it after any `build_maps.py`
 rebuild, which otherwise drops the temporal block from the manifest).
+
+## Markets page
+
+A LightGBM model trained on OpenStreetMap `amenity=marketplace` scores every H3 res-8 cell (~0.74 km²) for P(market)
+from Google Open Buildings v3 footprints (research repo `task12_firms_markets`, scripts 50–55). Layers: expected
+market cells per res-7 hexagon (sum of P), the same per 1,000 buildings, and the top-1% cells per country with OSM
+and WFP markets. Rebuild with `python scripts/build_markets.py` (needs the research outputs on the external drive;
+run `55_market_map_africa.py` first to refresh `market_map_africa_data.json`).
 
 ## Publish updates
 

@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Poverty in Space — Market Map</title>
+  <meta name="description" content="Interactive map of predicted market cells across Africa from Google Open Buildings footprints, with OpenStreetMap and WFP markets.">
+  <link rel="stylesheet" href="assets/style.css">
+  <style>
+    html, body { height: 100%; }
+    body { display: flex; flex-direction: column; }
+    .site-header { flex: 0 0 auto; }
+    .mapapp { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(300px, 370px) 1fr; }
+    .mpanel { background: var(--card); border-right: 1px solid var(--line); overflow-y: auto; padding: 18px 20px 28px; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+    .mpanel h1 { font-size: 1.45rem; margin: 0; letter-spacing: -.01em; font-weight: 720; }
+    .mpanel .sub { color: var(--ink-soft); font-size: .92rem; margin: 6px 0 0; }
+    .mpanel h2 { font-size: .74rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 650; margin: 0 0 8px; }
+    .mpanel section { display: flex; flex-direction: column; gap: 8px; }
+    .mpanel .seg { display: grid; grid-template-columns: repeat(3, 1fr); }
+    .mpanel .seg button { padding: 7px 6px; font-size: .8rem; line-height: 1.2; }
+    .ramp { height: 10px; border-radius: 5px; border: 1px solid var(--line); }
+    .ticks { display: flex; justify-content: space-between; font-size: .74rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .mnote { font-size: .82rem; color: var(--muted); margin: 0; }
+    .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; font-size: .86rem; color: var(--ink-soft); }
+    .toggles label { display: flex; gap: 7px; align-items: center; cursor: pointer; }
+    .toggles input { accent-color: var(--accent); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chips button { appearance: none; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 4px 11px; font: inherit; font-size: .8rem; color: var(--ink-soft); cursor: pointer; }
+    .chips button:hover { border-color: var(--accent); color: var(--accent); }
+    .mpanel .select { width: 100%; }
+    .key { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .8rem; color: var(--ink-soft); }
+    .key span { display: inline-flex; align-items: center; gap: 6px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .cstat { font-size: .86rem; color: var(--ink-soft); background: var(--accent-soft); border-radius: 9px; padding: 10px 12px; }
+    .cstat strong { color: var(--ink); }
+    #map { position: relative; background: #dfe7ea; min-height: 0; }
+    .zoomhint { position: absolute; left: 12px; bottom: 12px; background: rgba(255,255,255,.92); color: var(--ink-soft); border: 1px solid var(--line); border-radius: 7px; padding: 4px 9px; font-size: .78rem; pointer-events: none; font-variant-numeric: tabular-nums; }
+    .loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--ink-soft); font-size: .95rem; }
+    .tip { font: 13px/1.45 var(--font); }
+    @media (max-width: 820px) {
+      html, body { height: auto; }
+      body { display: block; }
+      .mapapp { grid-template-columns: 1fr; grid-template-rows: 62vh auto; }
+      #map { order: -1; }
+      .mpanel { border-right: 0; overflow: visible; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="index.html">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="15" fill="none" stroke="currentColor" stroke-width="1.4"/>
+        <path d="M16 1 C8 8 8 24 16 31 M16 1 C24 8 24 24 16 31 M1 16 H31 M4 8 H28 M4 24 H28" fill="none" stroke="currentColor" stroke-width="1"/>
+        <circle cx="16" cy="16" r="2.4" fill="currentColor"/>
+      </svg>
+      <span>Poverty&nbsp;in&nbsp;Space <em>Markets</em></span>
+    </a>
+    <nav class="site-nav">
+      <a href="index.html">Atlas</a>
+      <a href="markets.html" aria-current="page">Markets</a>
+      <a href="descriptives.html">Descriptives</a>
+    </nav>
+  </div>
+</header>
+
+<div class="mapapp">
+  <aside class="mpanel">
+    <div>
+      <h1>Market map</h1>
+      <p class="sub">Large hexagons (~250&nbsp;km²) summarise the continent. Zoom in past ~7 and ~1&nbsp;km cells appear: the top 1% of P(market) in each country. <a href="markets.html#about">How it is made</a></p>
+    </div>
+
+    <section>
+      <h2>Country</h2>
+      <select class="select" id="country" aria-label="Fly to country"><option value="">All of Africa</option></select>
+      <div class="cstat" id="cstat" hidden></div>
+    </section>
+
+    <section>
+      <h2>Large hexagons (continent view)</h2>
+      <div class="seg" role="group" aria-label="Shading">
+        <button id="m-ep" class="active">Expected markets</button>
+        <button id="m-nb">Buildings</button>
+        <button id="m-rel">Per 10k bldgs</button>
+      </div>
+      <div class="ramp" id="ramp5"></div>
+      <div class="ticks" id="ticks5"></div>
+      <p class="mnote" id="mnote"></p>
+    </section>
+
+    <section>
+      <h2>~1 km cells (zoom in)</h2>
+      <div class="ramp" id="ramp8"></div>
+      <div class="ticks" id="ticks8"></div>
+      <p class="mnote">Colour = P(market) of the cell. Cells holding an OSM marketplace are outlined in black.</p>
+      <div class="key">
+        <span><i class="dot" style="background:#16232e"></i>OSM marketplace (label)</span>
+        <span><i class="dot" style="border:2px solid #2a7fb8"></i>WFP market, 1 km ring</span>
+      </div>
+    </section>
+
+    <section>
+      <h2>Layers</h2>
+      <div class="toggles">
+        <label><input type="checkbox" id="t-hex" checked>Large hexagons</label>
+        <label><input type="checkbox" id="t-cell" checked>~1 km cells</label>
+        <label><input type="checkbox" id="t-osm" checked>OSM marketplaces</label>
+        <label><input type="checkbox" id="t-wfp">WFP markets</label>
+        <label><input type="checkbox" id="t-lab" checked>City names</label>
+      </div>
+    </section>
+
+    <section>
+      <h2>Jump to a city</h2>
+      <div class="chips" id="chips"></div>
+    </section>
+  </aside>
+  <div id="map"><div class="loading" id="loading">Loading map data (7&nbsp;MB)…</div><div class="zoomhint" id="zh"></div></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/h3-js@3.7.2/dist/h3-js.umd.js"></script>
+<script src="https://unpkg.com/deck.gl@8.9.35/dist.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var fmt = function (v, d) { d = d || 0; return v == null ? "–" : v.toLocaleString("en-GB", { maximumFractionDigits: d, minimumFractionDigits: d }); };
+  var RAMP = ["#fff7bc", "#fee391", "#fec44f", "#fe9929", "#ec7014", "#cc4c02", "#993404", "#662506"];
+  var rgb = function (h) { h = h.replace("#", ""); return [0, 2, 4].map(function (i) { return parseInt(h.slice(i, i + 2), 16); }); };
+  var STOPS = RAMP.map(rgb);
+  function ramp(t) {
+    t = Math.max(0, Math.min(1, t)) * (STOPS.length - 1);
+    var i = Math.min(Math.floor(t), STOPS.length - 2), f = t - i;
+    return STOPS[i].map(function (v, j) { return Math.round(v + (STOPS[i + 1][j] - v) * f); });
+  }
+  var LAND = [238, 240, 238], BORDER = [110, 120, 128], INK = [22, 35, 46], WFP = [42, 127, 184], SEA = [223, 231, 234];
+  var CITIES = [
+    ["Lagos", 3.38, 6.52, 1], ["Kano", 8.52, 12.0, 1], ["Kinshasa", 15.31, -4.33, 1], ["Nairobi", 36.82, -1.29, 1], ["Kampala", 32.58, 0.32, 1],
+    ["Addis Ababa", 38.75, 9.02, 1], ["Dar es Salaam", 39.27, -6.79, 1], ["Accra", -0.19, 5.6, 1], ["Dakar", -17.45, 14.69, 1], ["Abidjan", -4.02, 5.33, 1],
+    ["Khartoum", 32.53, 15.5, 1], ["Johannesburg", 28.05, -26.2, 1], ["Lusaka", 28.32, -15.39, 1], ["Antananarivo", 47.52, -18.88, 1], ["Maputo", 32.57, -25.97, 1],
+    ["Lilongwe", 33.79, -13.97, 1], ["Ouagadougou", -1.52, 12.37, 1], ["Douala", 9.7, 4.05, 1], ["Luanda", 13.23, -8.84, 1], ["Cairo", 31.24, 30.04, 1],
+    ["Kumasi", -1.62, 6.69, 0], ["Ibadan", 3.9, 7.38, 0], ["Mombasa", 39.67, -4.04, 0], ["Conakry", -13.68, 9.64, 0], ["Niamey", 2.11, 13.51, 0],
+    ["Harare", 31.05, -17.83, 0], ["Kigali", 30.06, -1.95, 0], ["Bujumbura", 29.36, -3.38, 0], ["Mogadishu", 45.32, 2.05, 0], ["Yaoundé", 11.5, 3.87, 0],
+    ["Lomé", 1.22, 6.13, 0], ["Cotonou", 2.42, 6.37, 0], ["Freetown", -13.23, 8.48, 0], ["Monrovia", -10.8, 6.3, 0], ["Blantyre", 35.0, -15.79, 0],
+    ["Mwanza", 32.9, -2.52, 0], ["Lubumbashi", 27.48, -11.66, 0], ["Juba", 31.58, 4.85, 0], ["Abuja", 7.49, 9.06, 0], ["Dhaka", 90.41, 23.81, 1]
+  ].map(function (r) { return { n: r[0], x: r[1], y: r[2], big: r[3] }; });
+  var JUMPS = ["Lagos", "Kano", "Kinshasa", "Nairobi", "Kampala", "Addis Ababa", "Accra", "Dakar", "Abidjan", "Antananarivo", "Lilongwe", "Ouagadougou", "Maputo", "Dhaka"];
+
+  fetch("data/markets_map.json").then(function (r) { return r.json(); }).then(init).catch(function (e) {
+    $("loading").textContent = "Could not load data/markets_map.json (" + e.message + ").";
+  });
+
+  function init(DATA) {
+    $("loading").hidden = true;
+    var ISOS = DATA.isos, CTY = {}; DATA.cty.forEach(function (c) { CTY[c.iso3] = c; });
+    var hex5 = DATA.hex5.h.map(function (h, k) { var nb = DATA.hex5.nb[k], ep = DATA.hex5.ep[k];
+      return { h: h, ep: ep, nb: nb, osm: DATA.hex5.osm[k], i: DATA.hex5.i[k], rel: nb >= 1000 ? ep / nb * 1e4 : null }; });
+    var cells = DATA.cells.h.map(function (h, k) { return { h: h, p: DATA.cells.p[k] / 1e4, q: DATA.cells.q[k] / 1e4, nb: DATA.cells.nb[k], o: DATA.cells.o[k], i: DATA.cells.i[k] }; });
+    var osm = DATA.osm.x.map(function (x, k) { return { x: x, y: DATA.osm.y[k], n: DATA.osm.n[k] }; });
+    var wfp = DATA.wfp.x.map(function (x, k) { return { x: x, y: DATA.wfp.y[k], n: DATA.wfp.n[k], fy: DATA.wfp.fy[k] }; });
+    var quant = function (a, q) { var s = a.slice().sort(function (x, y) { return x - y; }); return s[Math.floor(q * (s.length - 1))]; };
+    var METRICS = {
+      ep: { get: function (d) { return d.ep; }, label: "Expected ~1 km market cells per large hexagon (sum of P). Log scale.",
+            unit: function (v) { return v < 1 ? String(+v.toPrecision(1)) : fmt(v, v < 10 ? 1 : 0); } },
+      nb: { get: function (d) { return d.nb; }, label: "Google v3 buildings per large hexagon. Log scale.",
+            unit: function (v) { return v >= 1e3 ? fmt(v / 1e3, v < 1e4 ? 1 : 0) + "k" : fmt(v); } },
+      rel: { get: function (d) { return d.rel; }, label: "Expected market cells per 10,000 buildings (hexagons with 1,000+ buildings). High = more market-like than its size suggests. Log scale.",
+             unit: function (v) { return v < 1 ? String(+v.toPrecision(2)) : v.toFixed(1); } }
+    };
+    Object.keys(METRICS).forEach(function (k) {
+      var m = METRICS[k], L = hex5.map(m.get).filter(function (v) { return v != null && v > 0; }).map(Math.log10);
+      m.lo = quant(L, 0.2); m.hi = quant(L, 0.995);
+    });
+    var CELL_LO = Math.log10(0.01), CELL_HI = Math.log10(0.5), metric = "ep";
+
+    function drawRamp(el, tk, lo, hi, unit) {
+      $(el).style.background = "linear-gradient(90deg," + RAMP.join(",") + ")";
+      $(tk).innerHTML = [0, 0.25, 0.5, 0.75, 1].map(function (t) { return "<span>" + unit(Math.pow(10, lo + t * (hi - lo))) + "</span>"; }).join("");
+    }
+    function legends() {
+      var m = METRICS[metric];
+      drawRamp("ramp5", "ticks5", m.lo, m.hi, m.unit);
+      drawRamp("ramp8", "ticks8", CELL_LO, CELL_HI, function (v) { return (v * 100).toFixed(v < 0.1 ? 1 : 0) + "%"; });
+      $("mnote").textContent = m.label;
+    }
+
+    // ---- country select + chips
+    var sel = $("country");
+    DATA.cty.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (c) {
+      var o = document.createElement("option"); o.value = c.iso3; o.textContent = c.name; sel.appendChild(o);
+    });
+    sel.onchange = function () { showCountry(sel.value, true); };
+    $("chips").innerHTML = JUMPS.map(function (n) { return '<button data-c="' + n + '">' + n + "</button>"; }).join("");
+    $("chips").onclick = function (e) { var c = CITIES.filter(function (c) { return c.n === e.target.dataset.c; })[0]; if (c) fly({ longitude: c.x, latitude: c.y, zoom: 11 }); };
+
+    function showCountry(iso, push) {
+      var c = CTY[iso], box = $("cstat");
+      if (!c) { box.hidden = true; fly(home()); if (push) history.replaceState(null, "", location.pathname); return; }
+      sel.value = iso;
+      var bits = ["<strong>" + c.name + "</strong>", fmt(c.osm_cells) + " cells with an OSM marketplace"];
+      if (c.auc7 != null) bits.push("~5 km AUC " + c.auc7.toFixed(2) + " (building count " + c.auc7_nb.toFixed(2) + ")");
+      if (c.wfp != null) bits.push("WFP within 1 km: " + Math.round(c.wfp * 100) + "% vs " + Math.round(c.wfp_nb * 100) + "% (" + c.wfp_n + " markets)");
+      if (iso === "BGD") bits.push("Out-of-continent test: the model never trained on Bangladesh");
+      box.innerHTML = bits.join("<br>"); box.hidden = false;
+      var b = c.bbox, v = vp().fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 30 });
+      fly({ longitude: v.longitude, latitude: v.latitude, zoom: Math.min(v.zoom, 9) });
+      if (push) history.replaceState(null, "", "#" + iso);
+    }
+
+    // ---- map
+    var mapEl = $("map");
+    var vp = function () { return new deck.WebMercatorViewport({ width: mapEl.clientWidth, height: mapEl.clientHeight }); };
+    var home = function () { var v = vp().fitBounds([[-18, -35], [52, 37.5]], { padding: 12 }); return { longitude: v.longitude, latitude: v.latitude, zoom: v.zoom }; };
+    var view = Object.assign({ pitch: 0, bearing: 0 }, home()), zoom = view.zoom;
+    function fly(v) { view = Object.assign({}, view, v, { transitionDuration: 1400, transitionInterpolator: new deck.FlyToInterpolator() }); D.setProps({ initialViewState: view }); }
+    var on = function (id) { return $(id).checked; };
+
+    function layers() {
+      var m = METRICS[metric], span = m.hi - m.lo;
+      var hexA = zoom < 6.5 ? 235 : zoom < 8 ? Math.round(235 * (8 - zoom) / 1.5) : 0;
+      return [
+        new deck.GeoJsonLayer({ id: "land", data: DATA.countries, filled: true, stroked: false, getFillColor: LAND }),
+        on("t-hex") && hexA > 0 && new deck.H3HexagonLayer({ id: "hex5", data: hex5, getHexagon: function (d) { return d.h; }, extruded: false, stroked: false, pickable: true,
+          getFillColor: function (d) { var v = m.get(d); if (v == null || v <= 0) return [0, 0, 0, 0]; return ramp((Math.log10(v) - m.lo) / span).concat([hexA]); },
+          updateTriggers: { getFillColor: [metric, hexA] } }),
+        new deck.GeoJsonLayer({ id: "borders", data: DATA.countries, filled: false, stroked: true, getLineColor: BORDER.concat([200]), lineWidthUnits: "pixels", getLineWidth: 0.8 }),
+        on("t-cell") && zoom >= 6.5 && new deck.H3HexagonLayer({ id: "cells", data: cells, getHexagon: function (d) { return d.h; }, extruded: false, pickable: true, stroked: true,
+          getFillColor: function (d) { return ramp((Math.log10(Math.max(d.p, 1e-4)) - CELL_LO) / (CELL_HI - CELL_LO)).concat([235]); },
+          getLineColor: function (d) { return d.o ? INK.concat([255]) : [0, 0, 0, 0]; }, lineWidthUnits: "pixels", getLineWidth: function (d) { return d.o ? 1.6 : 0; },
+          opacity: Math.min(1, (zoom - 6.5) / 1.5) }),
+        on("t-osm") && new deck.ScatterplotLayer({ id: "osm", data: osm, getPosition: function (d) { return [d.x, d.y]; }, radiusUnits: "pixels",
+          getRadius: zoom < 5 ? 1 : zoom < 9 ? 2.2 : 3.5, getFillColor: INK.concat([zoom < 5 ? 110 : 230]), stroked: zoom >= 9, getLineColor: [255, 255, 255, 255],
+          lineWidthUnits: "pixels", getLineWidth: 1, pickable: true, updateTriggers: { getRadius: [zoom < 5, zoom < 9], getFillColor: [zoom < 5] } }),
+        on("t-wfp") && new deck.ScatterplotLayer({ id: "wfp", data: wfp, getPosition: function (d) { return [d.x, d.y]; }, radiusUnits: "meters", getRadius: 1000,
+          radiusMinPixels: zoom < 6 ? 2 : 3.5, filled: false, stroked: true, getLineColor: WFP.concat([zoom < 6 ? 170 : 255]), lineWidthUnits: "pixels",
+          getLineWidth: zoom < 6 ? 1 : 1.8, pickable: true, updateTriggers: { getLineColor: [zoom < 6], getLineWidth: [zoom < 6] } }),
+        on("t-lab") && new deck.TextLayer({ id: "labels", data: CITIES.filter(function (c) { return c.big || zoom >= 5; }), getPosition: function (d) { return [d.x, d.y]; },
+          getText: function (d) { return d.n; }, getSize: function (d) { return d.big ? 13 : 11.5; }, getColor: INK.concat([235]), getTextAnchor: "start",
+          getAlignmentBaseline: "center", getPixelOffset: [7, 0], fontFamily: "-apple-system, Segoe UI, Roboto, Arial, sans-serif", fontWeight: 600,
+          characterSet: "auto", fontSettings: { sdf: true }, outlineWidth: 3, outlineColor: SEA.concat([230]) })
+      ].filter(Boolean);
+    }
+    function tooltip(info) {
+      var o = info.object, layer = info.layer; if (!o) return null;
+      var cn = function (d) { return CTY[ISOS[d.i]] ? CTY[ISOS[d.i]].name : ISOS[d.i]; }, html;
+      if (layer.id === "hex5") html = "<b>" + cn(o) + "</b><br>≈ " + METRICS.ep.unit(o.ep) + " expected market cells<br>" + fmt(o.nb) + " buildings" +
+        (o.rel != null ? " · " + o.rel.toFixed(2) + " per 10k" : "") + "<br>" + o.osm + " OSM marketplace cell" + (o.osm === 1 ? "" : "s");
+      else if (layer.id === "cells") html = "<b>P(market) = " + (o.p * 100).toFixed(1) + "%</b><br>Top " + Math.max(0.01, (1 - o.q) * 100).toFixed(2) + "% of cells in " + cn(o) +
+        "<br>" + fmt(o.nb) + " buildings in cell" + (o.o ? "<br>Holds an OSM marketplace" : "");
+      else if (layer.id === "osm") html = "<b>OSM marketplace</b>" + (o.n ? "<br>" + o.n : "");
+      else if (layer.id === "wfp") html = "<b>WFP market: " + o.n + "</b><br>First price " + o.fy + "<br>Ring = 1 km test radius";
+      else return null;
+      return { html: '<div class="tip">' + html + "</div>", style: { background: "#fff", color: "#16232e", border: "1px solid #e3e8ec", borderRadius: "8px", padding: "7px 10px", maxWidth: "260px", boxShadow: "0 4px 14px rgba(20,40,55,.12)" } };
+    }
+
+    var D = new deck.Deck({
+      parent: mapEl, initialViewState: view, controller: true, views: new deck.MapView({ repeat: false }), layers: layers(), getTooltip: tooltip,
+      onViewStateChange: function (e) {
+        var s = e.viewState; view = { longitude: s.longitude, latitude: s.latitude, zoom: s.zoom, pitch: 0, bearing: 0 };
+        if (Math.abs(s.zoom - zoom) > 0.04) { zoom = s.zoom; schedule(); }
+        $("zh").textContent = "zoom " + s.zoom.toFixed(1) + (s.zoom < 6.5 ? " · zoom in for ~1 km cells" : "");
+      }
+    });
+    $("zh").textContent = "zoom " + zoom.toFixed(1) + " · zoom in for ~1 km cells";
+    var pending = false;
+    function schedule() { if (pending) return; pending = true; requestAnimationFrame(function () { pending = false; D.setProps({ layers: layers() }); }); }
+    ["ep", "nb", "rel"].forEach(function (k) {
+      $("m-" + k).onclick = function () { metric = k; ["ep", "nb", "rel"].forEach(function (j) { $("m-" + j).classList.toggle("active", j === k); }); legends(); schedule(); };
+    });
+    ["t-hex", "t-cell", "t-osm", "t-wfp", "t-lab"].forEach(function (id) { $(id).onchange = schedule; });
+    legends();
+    var h = location.hash.replace("#", "").toUpperCase();
+    if (CTY[h]) setTimeout(function () { showCountry(h, false); }, 300);
+    window.addEventListener("hashchange", function () { var k = location.hash.replace("#", "").toUpperCase(); if (CTY[k]) showCountry(k, false); });
+  }
+})();
+</script>
+</body>
+</html>

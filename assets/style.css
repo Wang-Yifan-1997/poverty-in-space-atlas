@@ -46,6 +46,7 @@ a:hover{text-decoration:underline}
 .hero-stats{display:flex;gap:44px;margin-top:32px;flex-wrap:wrap}
 .hero-stats>div{display:flex;flex-direction:column}
 .hero-stats .big{font-size:1.9rem;font-weight:720;color:var(--accent-dark);line-height:1}
+.hero-cta{margin:26px 0 0}
 .hero-stats .cap{font-size:.82rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-top:6px}
 
 /* ---- controls ---- */
