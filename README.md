@@ -9,6 +9,12 @@ Each location is a resolution-7 H3 hexagon (~5 km). Seven building-footprint fea
 **buildings-only gradient-boosted models** trained on 7,442 DHS survey clusters across 12 African
 countries.
 
+## Buildings page (119 countries and territories)
+
+`buildings.html` maps building density (2016, 2023) and growth (2018–2023, 2016–2023) from Google Open Buildings 2.5D
+Temporal, aggregated to resolution-7 hexagons. Built by `scripts/build_buildings.py`. Prefer 2018–2023 for growth: the 2016
+detections show stripes along satellite tracks. Borders: FAO GAUL 2015; areas it codes as disputed are grey and not counted.
+
 ## Indicators (7 predicted + 2 building-density layers)
 
 | Indicator | Type | Definition | CV score |

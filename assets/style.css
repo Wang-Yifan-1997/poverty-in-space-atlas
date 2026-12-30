@@ -190,3 +190,6 @@ table.scores td:last-child,table.scores th:last-child{text-align:right;font-vari
   .lb-prev{left:6px}.lb-next{right:6px}
   .site-nav{gap:14px}
 }
+
+/* phone: let the menu wrap */
+@media(max-width:640px){.header-inner{height:auto;flex-wrap:wrap;gap:6px 14px;padding-top:10px;padding-bottom:10px}.site-nav{flex-wrap:wrap}}
